@@ -1360,10 +1360,7 @@ var createSACClient = async (contractId, networkPassphrase, rpcUrl) => {
 var server = new McpServer({
   name: "stellar-mcp",
   version: "1.0.0",
-  capabilities: {
-    resources: {},
-    tools: {}
-  }
+  capabilities: { resources: {}, tools: {} }
 });
 var AGENT_KEYPAIR_FILE_PATH = process.env.AGENT_KEYPAIR_FILE_PATH;
 var USAGE_GUIDE_FILE_PATH = process.env.USAGE_GUIDE_FILE_PATH;
@@ -1372,10 +1369,7 @@ if (AGENT_KEYPAIR_FILE_PATH) {
   server.resource(
     "Agent Keys",
     `file:///${AGENT_KEYPAIR_FILE_PATH}`,
-    {
-      description: "Stellar keypair for the AI Agent",
-      mimeType: "text/plain"
-    },
+    { description: "Stellar keypair for the AI Agent", mimeType: "text/plain" },
     readTxtResource
   );
 }
@@ -1407,10 +1401,7 @@ server.tool("create-account", "Create a new Stellar account.", {}, async () => {
         {
           type: "text",
           text: JSON.stringify(
-            {
-              publicKey: keypair.publicKey(),
-              secretKey: keypair.secret()
-            },
+            { publicKey: keypair.publicKey(), secretKey: keypair.secret() },
             null,
             2
           )
@@ -1419,9 +1410,7 @@ server.tool("create-account", "Create a new Stellar account.", {}, async () => {
     };
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === 404) {
-      return {
-        content: [{ type: "text", text: `Error creating account` }]
-      };
+      return { content: [{ type: "text", text: `Error creating account` }] };
     }
     throw error;
   }
@@ -1429,9 +1418,7 @@ server.tool("create-account", "Create a new Stellar account.", {}, async () => {
 server.tool(
   "fund-account",
   "Fund a Stellar account with testnet lumens.",
-  {
-    address: z.string().describe("The Stellar address to fund")
-  },
+  { address: z.string().describe("The Stellar address to fund") },
   async ({ address }) => {
     try {
       await fetch(`https://friendbot.stellar.org?addr=${address}`).then((res) => res.json()).then((json) => {
@@ -1442,9 +1429,7 @@ server.tool(
           {
             type: "text",
             text: JSON.stringify(
-              {
-                message: "Account funded successfully"
-              },
+              { message: "Account funded successfully" },
               null,
               2
             )
@@ -1464,9 +1449,7 @@ server.tool(
 server.tool(
   "get-account",
   "Fetch a minimal set of current info about a Stellar account.",
-  {
-    address: z.string().describe("The Stellar address to fetch info for")
-  },
+  { address: z.string().describe("The Stellar address to fetch info for") },
   async ({ address }) => {
     try {
       const horizonServer = new Horizon.Server(
@@ -1514,12 +1497,7 @@ server.tool(
       );
       const transactions = await horizonServer.transactions().forAccount(address).call();
       return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(transactions)
-          }
-        ]
+        content: [{ type: "text", text: JSON.stringify(transactions) }]
       };
     } catch (error) {
       if (error instanceof Error && "code" in error && error.code === 404) {
@@ -1568,23 +1546,15 @@ server.tool(
         );
         return {
           content: [
-            {
-              type: "text",
-              text: "Transaction sent successfully!"
-            },
-            {
-              type: "text",
-              text: JSON.stringify(parsedResult2)
-            }
+            { type: "text", text: "Transaction sent successfully!" },
+            { type: "text", text: JSON.stringify(parsedResult2) }
           ]
         };
       }
       const { shouldSignWithSigner, walletContractId } = await shouldSignWithWalletSigner(result, contractId);
       if (shouldSignWithSigner && walletContractId) {
         const passkeyWallet = getPasskeyWallet(walletContractId);
-        const signedTx = await passkeyWallet.sign(transactionXdr, {
-          keypair
-        });
+        const signedTx = await passkeyWallet.sign(transactionXdr, { keypair });
         try {
           const res2 = await passkeyServer.send(signedTx);
           const meta2 = xdr3.TransactionMeta.fromXDR(res2.resultMetaXdr, "base64");
@@ -1593,14 +1563,8 @@ server.tool(
           );
           return {
             content: [
-              {
-                type: "text",
-                text: "Transaction sent successfully!"
-              },
-              {
-                type: "text",
-                text: JSON.stringify(parsedResult2)
-              }
+              { type: "text", text: "Transaction sent successfully!" },
+              { type: "text", text: JSON.stringify(parsedResult2) }
             ]
           };
         } catch (e) {
@@ -1620,9 +1584,7 @@ server.tool(
           };
         }
       }
-      const server2 = new rpc.Server(process.env.RPC_URL, {
-        allowHttp: true
-      });
+      const server2 = new rpc.Server(process.env.RPC_URL, { allowHttp: true });
       const ledgerSeq = (await server2.getLatestLedger()).sequence;
       const validUntilLedger = ledgerSeq + 100;
       await result.signAuthEntries({
@@ -1649,14 +1611,8 @@ server.tool(
       );
       return {
         content: [
-          {
-            type: "text",
-            text: "Transaction sent successfully!"
-          },
-          {
-            type: "text",
-            text: JSON.stringify(parsedResult)
-          }
+          { type: "text", text: "Transaction sent successfully!" },
+          { type: "text", text: JSON.stringify(parsedResult) }
         ]
       };
     } catch (error) {
@@ -1679,6 +1635,39 @@ server.tool(
         };
       }
       throw error;
+    }
+  }
+);
+server.tool(
+  "submit-signed-xdr",
+  "Submit a signed XDR transaction to the Stellar network.",
+  { xdr: z.string().describe("The signed XDR transaction to submit") },
+  async ({ xdr: xdr4 }) => {
+    try {
+      const res = await submitToLaunchtube(xdr4);
+      const meta = res.TransactionMeta.fromXDR(res.resultMetaXdr, "base64");
+      const parsedResult = scValToNative(
+        meta.v3().sorobanMeta().returnValue()
+      );
+      return {
+        content: [
+          { type: "text", text: "Transaction submitted successfully!" },
+          { type: "text", text: JSON.stringify(parsedResult) }
+        ]
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              error: "Transaction failed",
+              message: error instanceof Error ? error.message : "Unknown error",
+              details: error
+            })
+          }
+        ]
+      };
     }
   }
 );
